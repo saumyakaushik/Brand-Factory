@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e9">
+  <title>Brand Factory — Everyday Apparel Studio</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#collection">Skip to collection</a>
+  <div class="announcement">BRAND FACTORY STUDIO <span>✦</span> A collection for every day</div>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Brand Factory home"><img src="/mark.svg" alt=""><span>Brand Factory<small>APPAREL STUDIO</small></span></a>
+    <nav aria-label="Main navigation">
+      <a href="#collection">Collection</a>
+      <a href="#studio">The Studio</a>
+    </nav>
+    <div class="header-actions">
+      <button class="quiet" id="account-button">Account</button>
+      <button class="bag-button" id="bag-button">Bag <span id="bag-count">0</span></button>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="line"></span> THE EVERYDAY EDIT / 01</p>
+        <h1 id="hero-title">Made for<br>the <em>everyday.</em></h1>
+        <p class="intro">Considered layers, easy silhouettes, and utility-first pieces for your daily rotation.</p>
+        <a class="primary" href="#collection">Explore collection <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-orbit"></div>
+        <span class="art-index">BF / 001</span>
+        <img src="/art/jacket/8b493e.svg" alt="">
+        <span class="art-caption">FIELD JACKET — STUDIO SERIES</span>
+      </div>
+    </section>
+    <section class="collection" id="collection" aria-labelledby="collection-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / THE CATALOGUE</p><h2 id="collection-title">Shop the edit</h2></div>
+        <p id="result-count" class="muted" aria-live="polite"></p>
+      </div>
+      <div class="filters">
+        <div id="categories" class="categories" aria-label="Product categories"></div>
+        <label class="search"><span class="sr-only">Search products</span><input id="search" type="search" placeholder="Search pieces"></label>
+        <label class="sort"><span class="sr-only">Sort products</span><select id="sort"><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select></label>
+      </div>
+      <div id="product-grid" class="product-grid" aria-live="polite"></div>
+    </section>
+    <section class="studio" id="studio">
+      <p class="eyebrow">02 / THE STUDIO</p>
+      <h2>Designed around daily life.</h2>
+      <p>Brand Factory is an apparel storefront built around a simple collection of practical, versatile pieces. Explore the catalogue, save your favorites in your bag, and place an order when you’re ready.</p>
+    </section>
+  </main>
+  <footer><span>Brand Factory · Apparel Studio</span><span id="year"></span></footer>
+  <dialog id="panel" aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title"></h2><button class="close" id="close-panel" aria-label="Close dialog">×</button></div><div id="panel-content"></div></dialog>
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+</body>
+</html>
