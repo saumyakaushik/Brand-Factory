@@ -9,14 +9,14 @@ test('password hashes verify without storing plaintext', () => {
   assert.equal(verifyPassword('a long password', hash), true);
   assert.equal(verifyPassword('another password', hash), false);
 });
-test('sessions can be revoked', () => {
+test('sessions can be revoked', async () => {
   const db = openDatabase(':memory:');
   try {
     const id = Number(db.prepare("INSERT INTO users (email,name,password) VALUES ('a@example.com','A','unused')").run().lastInsertRowid);
-    const token = createSession(db, id);
+    const token = await createSession(db, id);
     const req = { headers: { cookie: 'bf_session=' + token } };
-    assert.equal(sessionUser(db, req).id, id);
-    endSession(db, req);
-    assert.equal(sessionUser(db, req), null);
+    assert.equal((await sessionUser(db, req)).id, id);
+    await endSession(db, req);
+    assert.equal(await sessionUser(db, req), null);
   } finally { db.close(); }
 });

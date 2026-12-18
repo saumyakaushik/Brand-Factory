@@ -27,5 +27,18 @@ export function openDatabase(file = 'data/store.sqlite') {
       stripe_session TEXT UNIQUE
     );`);
   seedCatalog(db);
+  const prepare = db.prepare.bind(db);
+  db.prepare = sql => prepare(sql.replace(/ FOR UPDATE$/, ''));
+  db.transaction = async fn => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = await fn();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
   return db;
 }

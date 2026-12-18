@@ -4,15 +4,21 @@ A full-stack apparel storefront with a customer catalogue, shopping bag, account
 
 ## Requirements
 
-Node.js 24 or later. The application uses built-in Node modules, including SQLite, and has no runtime package dependencies.
+Node.js 24 and npm. MongoDB Atlas provides persistent storage for hosted deployments. Local development can also use SQLite when no MongoDB URI is configured.
 
 ## Run locally
 
 1. Copy `.env.example` to `.env` if you want to customize settings.
-2. Run `npm start`.
+2. Run `npm install`, then `npm start`.
 3. Open http://localhost:3000.
 
-The first launch creates a SQLite database in `data/` and seeds the catalogue. Set `DATABASE_FILE` to use another location. Keep the database on persistent storage and back it up for production.
+The first launch seeds the catalogue. Set `MONGODB_URI` to use MongoDB and optionally set `MONGODB_DATABASE` to select the database. Without a URI, local development creates a SQLite database in `data/`. MongoDB transactions require a replica set, as provided by Atlas.
+
+## Deploy on Vercel
+
+Import the repository as an Other project. The included `vercel.json` routes the API and illustrations to the Node function. Set `MONGODB_URI` in the Vercel project environment variables and allow Vercel to reach the Atlas cluster. Set `MONGODB_DATABASE` to `brand_factory` if desired. Redeploy after changing variables. Hosted deployments require MongoDB and never use local SQLite.
+
+Set `PUBLIC_ORIGIN` to the production HTTPS origin when enabling Stripe. Keep database credentials and payment keys in environment variables.
 
 ## Store management
 

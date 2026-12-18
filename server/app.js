@@ -44,7 +44,7 @@ export function createApp(db, config = process.env) {
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
     try {
-      const origin = config.PUBLIC_ORIGIN || 'http://' + req.headers.host;
+      const origin = config.PUBLIC_ORIGIN || (config.VERCEL ? 'https://' : 'http://') + req.headers.host;
       const url = new URL(req.url, origin);
       const path = url.pathname;
       const method = req.method;
@@ -55,10 +55,10 @@ export function createApp(db, config = process.env) {
         const event = JSON.parse(raw.toString());
         const session = event.data?.object;
         if (event.type === 'checkout.session.completed' && session?.payment_status === 'paid') {
-          db.prepare("UPDATE orders SET status='Confirmed' WHERE stripe_session=? AND status='Awaiting payment'").run(session.id);
+          await db.prepare("UPDATE orders SET status='Confirmed' WHERE stripe_session=? AND status='Awaiting payment'").run(session.id);
         } else if (event.type === 'checkout.session.expired' && session?.id) {
-          const order = db.prepare('SELECT id FROM orders WHERE stripe_session=?').get(session.id);
-          if (order) cancelPendingOrder(db, order.id);
+          const order = await db.prepare('SELECT id FROM orders WHERE stripe_session=?').get(session.id);
+          if (order) await cancelPendingOrder(db, order.id);
         }
         return json(res, 200, { received: true });
       }
@@ -74,9 +74,9 @@ export function createApp(db, config = process.env) {
           catch (error) { if (error.status) throw error; fail(400, 'Invalid JSON'); }
           if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, 'Invalid request');
         }
-        const user = sessionUser(db, req);
+        const user = await sessionUser(db, req);
         if (path === '/api/catalog' && method === 'GET') {
-          return json(res, 200, { products: db.prepare('SELECT * FROM products ORDER BY id DESC').all(), categories, colors,
+          return json(res, 200, { products: await db.prepare('SELECT * FROM products ORDER BY id DESC').all(), categories, colors,
             stripe: Boolean(config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET && config.PUBLIC_ORIGIN) });
         }
         if (path === '/api/me' && method === 'GET') return json(res, 200, { user });
@@ -88,62 +88,62 @@ export function createApp(db, config = process.env) {
           const password = data.password;
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
               typeof password !== 'string' || password.length < 8 || password.length > 128) fail(400, 'Enter a valid email and password of 8–128 characters');
-          let account = db.prepare('SELECT * FROM users WHERE email=?').get(email);
+          let account = await db.prepare('SELECT * FROM users WHERE email=?').get(email);
           if (path === '/api/register') {
             if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 80) fail(400, 'Enter your name');
             if (account) fail(409, 'Email already registered');
-            const result = db.prepare('INSERT INTO users (email, name, password) VALUES (?, ?, ?)').run(email, data.name.trim(), hashPassword(password));
-            account = db.prepare('SELECT * FROM users WHERE id=?').get(result.lastInsertRowid);
+            const result = await db.prepare('INSERT INTO users (email, name, password) VALUES (?, ?, ?)').run(email, data.name.trim(), hashPassword(password));
+            account = await db.prepare('SELECT * FROM users WHERE id=?').get(result.lastInsertRowid);
           } else if (!account || !verifyPassword(password, account.password)) {
             const fresh = !record || record.until <= Date.now();
             attempts.set(key, { count: fresh ? 1 : record.count + 1, until: fresh ? Date.now() + 600000 : record.until });
             fail(401, 'Email or password is incorrect');
           }
           attempts.delete(key);
-          const token = createSession(db, account.id);
+          const token = await createSession(db, account.id);
           return json(res, 200, { user: { id: account.id, name: account.name, email: account.email, role: account.role } },
             { 'Set-Cookie': sessionCookie(token, secure) });
         }
         if (path === '/api/logout' && method === 'POST') {
-          endSession(db, req);
+          await endSession(db, req);
           return json(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', secure) });
         }
         if (path === '/api/orders' && method === 'GET') {
           if (!user) fail(401, 'Sign in to view orders');
-          return json(res, 200, { orders: readOrders(db, user.id) });
+          return json(res, 200, { orders: await readOrders(db, user.id) });
         }
         if (path === '/api/checkout' && method === 'POST') {
           if (!user) fail(401, 'Sign in to place an order');
           if (data.payment === 'stripe' && !(config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET && config.PUBLIC_ORIGIN)) fail(503, 'Online payment is unavailable');
           let order;
-          try { order = reserveOrder(db, user.id, data.cart, data.address, data.payment); }
+          try { order = await reserveOrder(db, user.id, data.cart, data.address, data.payment); }
           catch (error) { fail(400, error.message); }
           if (data.payment === 'stripe') {
             try {
               const session = await stripeCheckout(order, order.items, origin, config.STRIPE_SECRET_KEY);
-              db.prepare('UPDATE orders SET stripe_session=? WHERE id=?').run(session.id, order.id);
+              await db.prepare('UPDATE orders SET stripe_session=? WHERE id=?').run(session.id, order.id);
               return json(res, 200, { orderId: order.id, redirect: session.url });
-            } catch { cancelPendingOrder(db, order.id); fail(503, 'Could not start payment. Please try again.'); }
+            } catch { await cancelPendingOrder(db, order.id); fail(503, 'Could not start payment. Please try again.'); }
           }
           return json(res, 201, { orderId: order.id });
         }
         if (path.startsWith('/api/admin/')) {
           if (user?.role !== 'admin') fail(403, 'Administrator access required');
-          if (path === '/api/admin/orders' && method === 'GET') return json(res, 200, { orders: readOrders(db) });
+          if (path === '/api/admin/orders' && method === 'GET') return json(res, 200, { orders: await readOrders(db) });
           if (path === '/api/admin/products' && method === 'POST') {
-            const result = db.prepare('INSERT INTO products (name, category, price, color, shape, description, stock) VALUES (?, ?, ?, ?, ?, ?, ?)').run(...productInput(data));
+            const result = await db.prepare('INSERT INTO products (name, category, price, color, shape, description, stock) VALUES (?, ?, ?, ?, ?, ?, ?)').run(...productInput(data));
             return json(res, 201, { id: Number(result.lastInsertRowid) });
           }
           const product = /^\/api\/admin\/products\/(\d+)$/.exec(path);
           if (product && method === 'PUT') {
-            const result = db.prepare('UPDATE products SET name=?, category=?, price=?, color=?, shape=?, description=?, stock=? WHERE id=?').run(...productInput(data), Number(product[1]));
+            const result = await db.prepare('UPDATE products SET name=?, category=?, price=?, color=?, shape=?, description=?, stock=? WHERE id=?').run(...productInput(data), Number(product[1]));
             if (!result.changes) fail(404, 'Product not found');
             return json(res, 200, { ok: true });
           }
           const order = /^\/api\/admin\/orders\/(\d+)$/.exec(path);
           if (order && method === 'PUT') {
             if (!statuses.includes(data.status)) fail(400, 'Invalid status');
-            const result = db.prepare("UPDATE orders SET status=? WHERE id=? AND status IN ('Confirmed','Preparing','Shipped','Delivered')").run(data.status, Number(order[1]));
+            const result = await db.prepare("UPDATE orders SET status=? WHERE id=? AND status IN ('Confirmed','Preparing','Shipped','Delivered')").run(data.status, Number(order[1]));
             if (!result.changes) fail(404, 'Order unavailable');
             return json(res, 200, { ok: true });
           }
@@ -163,6 +163,7 @@ export function createApp(db, config = process.env) {
       res.writeHead(200, { 'Content-Type': mime[file.slice(file.lastIndexOf('.'))], 'Content-Security-Policy': "default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'" });
       res.end(method === 'HEAD' ? undefined : content);
     } catch (error) {
+      if (error.code === 11000 && !res.headersSent) return json(res, 409, { error: 'Email already registered' });
       if (!error.status) console.error(error);
       if (!res.headersSent) json(res, error.status || 500, { error: error.status ? error.message : 'Something went wrong' });
       else res.end();

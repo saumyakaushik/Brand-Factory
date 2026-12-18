@@ -1,5 +1,10 @@
 data/
+.vercel/
+.env.local
 node_modules/
 .env
 *.log
 coverage/
+
+.vercel
+.env*
